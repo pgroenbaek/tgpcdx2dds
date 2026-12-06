@@ -70,15 +70,27 @@ def parse_args() -> argparse.Namespace:
     )
 
     parser.add_argument(
+        "--dds-format",
+        choices=("auto", "dxt1", "dxt3", "dxt5", "rgba"),
+        default="auto",
+        help="Output DDS format (default: auto)",
+    )
+
+    parser.add_argument(
+        "--alpha",
+        choices=("preserve", "discard"),
+        default="preserve",
+        help="Preserve or discard source alpha (default: preserve)",
+    )
+
+    parser.add_argument(
         "--output",
         type=Path,
         default=None,
         help="Output directory. Defaults to the source file/folder."
     )
 
-    args = parser.parse_args()
-
-    return args
+    return parser.parse_args()
 
 
 def process_files(files: List[Path], args: argparse.Namespace) -> None:
@@ -95,8 +107,10 @@ def process_files(files: List[Path], args: argparse.Namespace) -> None:
         try:
             convert_tgpcdx_xml_to_dds(
                 xml_path,
-                output_dir=args.output.resolve() if args.output else None,
-                mip_width=args.mip_width
+                output_dir=args.output,
+                mip_width=args.mip_width,
+                dds_format=args.dds_format,
+                alpha=args.alpha,
             )
             successful += 1
 
@@ -137,16 +151,5 @@ def main() -> None:
 
     else:
         raise ValueError(f"Invalid input: {input_path}")
-    
+
     process_files(files, args)
-    
-
-
-
-
-
-
-
-
-
-    

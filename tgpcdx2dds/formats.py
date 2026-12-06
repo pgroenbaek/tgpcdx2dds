@@ -22,20 +22,47 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 """
 
-FORMATS = {
+TGPCDX_FORMATS = {
+    "HC_IMAGE_FORMAT_COLA8888": {
+        "bytes_per_pixel": 4,
+        "default_order": "BGRA",
+    },
+    "HC_IMAGE_FORMAT_COL888": {
+        "bytes_per_pixel": 3,
+        "default_order": "BGR",
+    },
     "HC_IMAGE_FORMAT_COMPRESSED": {
         "block_size": 8,
         "dds_type": "DXT1",
         "color_offset": 0,
     },
-    "HC_IMAGE_FORMAT_COMPRESSED_INTERP_ALPHA": {
-        "block_size": 16,
-        "dds_type": "DXT1",
-        "color_offset": 8,
-    },
     "HC_IMAGE_FORMAT_COMPRESSED_EXPL_ALPHA": {
         "block_size": 16,
-        "dds_type": "DXT1",
+        "dds_type": "DXT3",
         "color_offset": 8,
+    },
+    "HC_IMAGE_FORMAT_COMPRESSED_INTERP_ALPHA": {
+        "block_size": 16,
+        "dds_type": "DXT5",
+        "color_offset": 8,
+    },
+}
+
+DDS_FORMATS = {
+    "dxt1": {
+        "fourcc": "DXT1",
+        "block_size": 8,
+    },
+    "dxt3": {
+        "fourcc": "DXT3",
+        "block_size": 16,
+    },
+    "dxt5": {
+        "fourcc": "DXT5",
+        "block_size": 16,
+    },
+    "rgba": {
+        "fourcc": None,
+        "block_size": None,
     },
 }

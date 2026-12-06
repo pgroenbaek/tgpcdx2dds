@@ -25,66 +25,65 @@ SOFTWARE.
 import re
 import xml.etree.ElementTree as ET
 
-from .formats import FORMATS
-from .xml_helper import local_name, find_child, find_text
+from .formats import TGPCDX_FORMATS
+from .xml_helper import local_name
 
 
 def parse_texture_xml(xml_path):
-    tree = ET.parse(xml_path)
-    root = tree.getroot()
+    root = ET.parse(xml_path).getroot()
+    mip_levels = []
 
-    mip_entries = []
-
-    for element in root.iter():
-        if local_name(element.tag) != "cHcImageDx":
+    for mip in root.iter():
+        if local_name(mip.tag) != "Mip":
             continue
 
-        format_element = find_child(element, "Format")
-        blob_element = find_child(element, "blob")
+        elements = {
+            local_name(element.tag): element
+            for element in mip.iter()
+        }
 
-        if format_element is None or blob_element is None:
-            continue
+        width = int(elements["Width"].text.strip())
+        height = int(elements["Height"].text.strip())
+        fmt = elements["Format"].text.strip()
 
-        format_text = (format_element.text or "").strip()
+        if fmt not in TGPCDX_FORMATS:
+            raise ValueError(f"Unsupported texture format: {fmt}")
 
-        if format_text not in FORMATS:
-            raise ValueError(f"Texture format '{format_text}' not supported")
+        blob = elements["blob"].text
 
-        width = int(find_text(element, "Width"))
-        height = int(find_text(element, "Height"))
+        if blob is None:
+            raise ValueError(f"Missing blob data for {width}x{height}")
 
-        swizzled = find_text(element, "IsSwizzled").lower()
+        data = bytes.fromhex(re.sub(r"\s+", "", blob))
 
-        if swizzled not in ("0", "false"):
-            raise ValueError(f"Swizzled texture not supported: {width}x{height}")
+        format_info = TGPCDX_FORMATS[fmt]
 
-        hex_data = re.sub(r"\s+", "", blob_element.text or "")
-
-        if len(hex_data) % 2:
-            raise ValueError(f"Odd number of hexadecimal characters in {width}x{height} mip.")
-
-        data = bytes.fromhex(hex_data)
-
-        block_size = FORMATS[format_text]["block_size"]
-
-        blocks_x = (width + 3) // 4
-        blocks_y = (height + 3) // 4
-
-        expected_size = blocks_x * blocks_y * block_size
+        if "block_size" in format_info:
+            blocks_x = (width + 3) // 4
+            blocks_y = (height + 3) // 4
+            expected_size = blocks_x * blocks_y * format_info["block_size"]
+        else:
+            expected_size = width * height * format_info["bytes_per_pixel"]
 
         if len(data) != expected_size:
-            raise ValueError(f"Incorrect blob size for {width}x{height}: expected {expected_size}, got {len(data)}")
+            raise ValueError(
+                f"Invalid blob size for {width}x{height}: "
+                f"expected {expected_size}, got {len(data)}"
+            )
 
-        mip_entries.append({
-            "format": format_text,
+        mip_levels.append({
+            "format": fmt,
             "width": width,
             "height": height,
             "data": data,
         })
 
-    if not mip_entries:
-        raise ValueError("No supported compressed texture mip found.")
+    if not mip_levels:
+        raise ValueError("No mip levels found in texture XML.")
 
-    mip_entries.sort(key=lambda mip: mip["width"] * mip["height"], reverse=True)
+    mip_levels.sort(
+        key=lambda mip: mip["width"] * mip["height"],
+        reverse=True,
+    )
 
-    return mip_entries
+    return mip_levels

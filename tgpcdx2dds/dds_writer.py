@@ -24,7 +24,8 @@ SOFTWARE.
 
 import struct
 
-from .formats import FORMATS
+from .formats import FORMATS, DDS_FORMATS
+from .texture_encoder import encode_image
 
 # DDS header flags
 DDSD_CAPS = 0x1
@@ -49,25 +50,44 @@ def make_dds_header(width, height, fourcc, block_size, mip_count):
 
     linear_size = blocks_x * blocks_y * block_size
 
-    flags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT | DDSD_LINEARSIZE
+    flags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT
     caps = DDSCAPS_TEXTURE
+
+    if fourcc is not None:
+        flags |= DDSD_LINEARSIZE
+    else:
+        flags |= 0x8 # DDSD_PITCH
+        linear_size = width * 4
 
     if mip_count > 1:
         flags |= DDSD_MIPMAPCOUNT
         caps |= DDSCAPS_COMPLEX | DDSCAPS_MIPMAP
 
-    # DDS_PIXELFORMAT structure: 32 bytes.
-    pixel_format = struct.pack(
-        "<8I",
-        32, # dwSize
-        DDPF_FOURCC, # dwFlags
-        int.from_bytes(fourcc, "little"),
-        0, # dwRGBBitCount
-        0, # dwRBitMask
-        0, # dwGBitMask
-        0, # dwBBitMask
-        0, # dwABitMask
-    )
+    if fourcc is not None:
+        # DDS_PIXELFORMAT structure: 32 bytes.
+        pixel_format = struct.pack(
+            "<8I",
+            32, # dwSize
+            DDPF_FOURCC, # dwFlags
+            int.from_bytes(fourcc, "little"),
+            0, # dwRGBBitCount
+            0, # dwRBitMask
+            0, # dwGBitMask
+            0, # dwBBitMask
+            0, # dwABitMask
+        )
+    else:
+        pixel_format = struct.pack(
+            "<8I",
+            32, # dwSize
+            0x1 | 0x40, # DDPF_ALPHAPIXELS | DDPF_RGB
+            0, # dwFourCC
+            32, # dwRGBBitCount
+            0x000000FF, # dwRBitMask
+            0x0000FF00, # dwGBitMask
+            0x00FF0000, # dwBBitMask
+            0xFF000000, # dwABitMask
+        )
 
     # DDS_HEADER structure: 124 bytes.
     header = struct.pack(
@@ -95,7 +115,7 @@ def make_dds_header(width, height, fourcc, block_size, mip_count):
     return b"DDS " + header + reserved + pixel_format + caps_data
 
 
-def write_dds(mip_levels, output_path):
+def write_dds(mip_levels, output_path, dds_format="auto", alpha="preserve"):
     if not mip_levels:
         raise ValueError("No mip levels supplied.")
 
@@ -105,19 +125,28 @@ def write_dds(mip_levels, output_path):
         if mip_level["format"] != mip_format:
             raise ValueError("Mip levels use different formats. They cannot be combined into one DDS mip chain.")
 
-    format_info = FORMATS[mip_format]
-    dds_type = format_info["dds_type"]
-    color_offset = format_info["color_offset"]
+    if dds_format == "auto":
+        source_formats = {
+            "HC_IMAGE_FORMAT_COMPRESSED": "dxt1",
+            "HC_IMAGE_FORMAT_COMPRESSED_EXPL_ALPHA": "dxt3",
+            "HC_IMAGE_FORMAT_COMPRESSED_INTERP_ALPHA": "dxt5",
+        }
+        dds_format = source_formats.get(mip_format, "rgba")
+
+    if dds_format not in DDS_FORMATS:
+        raise ValueError(f"Unsupported DDS format: {dds_format}")
+
+    format_info = DDS_FORMATS[dds_format]
+    dds_type = format_info["fourcc"]
+    dds_block_size = format_info["block_size"]
 
     width = mip_levels[0]["width"]
     height = mip_levels[0]["height"]
 
-    dds_block_size = 8 if dds_type == "DXT1" else 16
-
     header = make_dds_header(
         width,
         height,
-        dds_type.encode("ascii"),
+        dds_type.encode("ascii") if dds_type else None,
         dds_block_size,
         len(mip_levels)
     )
@@ -128,21 +157,14 @@ def write_dds(mip_levels, output_path):
         f.write(header)
 
         for index, mip_level in enumerate(mip_levels):
-            if mip_format == "HC_IMAGE_FORMAT_COMPRESSED":
-                # Preserve original data blocks.
-                mip_data = mip_level["data"]
-            else:
-                # Extract the BC1 colour block from each 16-byte block.
-                # TODO: Actually figure out how the alpha channel works with INTERP_ALPHA and EXPL_ALPHA
-                #       This is a bit of a temporary workaround. Its got something more than just alpha, so
-                #       using the alpha channel as alpha directly makes the texture look completely wrong.
-                #       Until then we just ignore the alpha channel for INTERP_ALPHA and EXPL_ALPHA.
-                block_count = len(mip_level["data"]) // 16
-
-                mip_data = b"".join(
-                    mip_level["data"][i * 16 + color_offset:i * 16 + color_offset + 8]
-                    for i in range(block_count)
-                )
+            mip_data = encode_image(
+                mip_level["data"],
+                mip_level["width"],
+                mip_level["height"],
+                mip_level["format"],
+                dds_format,
+                alpha,
+            )
 
             f.write(mip_data)
 
@@ -151,6 +173,6 @@ def write_dds(mip_levels, output_path):
     print()
     print("Finished.")
     print(f"RailWorks format: {mip_format}")
-    print(f"DDS format: {dds_type}")
+    print(f"DDS format: {dds_format.upper()}")
     print(f"Mip levels: {len(mip_levels)}")
     print(f"Output: {output_path}")

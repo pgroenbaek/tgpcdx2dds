@@ -22,13 +22,17 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 """
 
-import struct
-
 from .dds_writer import write_dds
 from .tgpcdx_parser import parse_texture_xml
 
 
-def convert_tgpcdx_xml_to_dds(xml_path, output_dir=None, mip_width=None):
+def convert_tgpcdx_xml_to_dds(
+    xml_path,
+    output_dir=None,
+    mip_width=None,
+    dds_format="auto",
+    alpha="preserve",
+):
     print()
     print("=" * 70)
     print(f"Converting: {xml_path}")
@@ -64,4 +68,9 @@ def convert_tgpcdx_xml_to_dds(xml_path, output_dir=None, mip_width=None):
 
     output_path = destination / f"{texture_name}.dds"
 
-    write_dds(mip_levels, output_path)
+    write_dds(
+        mip_levels,
+        output_path,
+        dds_format=dds_format,
+        alpha=alpha,
+    )

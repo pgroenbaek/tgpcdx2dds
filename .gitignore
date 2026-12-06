@@ -171,9 +171,7 @@ poetry.toml
 # LSP config files
 pyrightconfig.json
 
-# zip
+# Other
 *.zip
-
-# TSC stuff
+*.dds
 *.TgPcDx
-*.TgPcDx.xml
