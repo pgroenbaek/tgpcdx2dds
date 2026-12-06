@@ -173,7 +173,7 @@ def write_dds(mip_levels, output_path, dds_format="auto", alpha="preserve"):
 
     print()
     print("Finished.")
-    print(f"RailWorks format: {mip_format}")
+    print(f"TgPcDx format: {mip_format}")
     print(f"DDS format: {dds_format.upper()}")
     print(f"Mip levels: {len(mip_levels)}")
     print(f"Output: {output_path}")
