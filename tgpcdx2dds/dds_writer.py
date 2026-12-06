@@ -36,7 +36,9 @@ DDSD_LINEARSIZE = 0x80000
 DDSD_MIPMAPCOUNT = 0x20000
 
 # DDS pixel format flags
+DDPF_ALPHAPIXELS = 0x1
 DDPF_FOURCC = 0x4
+DDPF_RGB = 0x40
 
 # DDS caps
 DDSCAPS_COMPLEX = 0x8
@@ -45,25 +47,16 @@ DDSCAPS_MIPMAP = 0x400000
 
 
 def make_dds_header(width, height, fourcc, block_size, mip_count):
-    blocks_x = (width + 3) // 4
-    blocks_y = (height + 3) // 4
-
-    linear_size = blocks_x * blocks_y * block_size
-
     flags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT
     caps = DDSCAPS_TEXTURE
 
     if fourcc is not None:
+        blocks_x = (width + 3) // 4
+        blocks_y = (height + 3) // 4
+
+        linear_size = blocks_x * blocks_y * block_size
         flags |= DDSD_LINEARSIZE
-    else:
-        flags |= 0x8 # DDSD_PITCH
-        linear_size = width * 4
 
-    if mip_count > 1:
-        flags |= DDSD_MIPMAPCOUNT
-        caps |= DDSCAPS_COMPLEX | DDSCAPS_MIPMAP
-
-    if fourcc is not None:
         # DDS_PIXELFORMAT structure: 32 bytes.
         pixel_format = struct.pack(
             "<8I",
@@ -77,10 +70,14 @@ def make_dds_header(width, height, fourcc, block_size, mip_count):
             0, # dwABitMask
         )
     else:
+        linear_size = width * 4
+        flags |= 0x8 # DDSD_PITCH
+
+        # DDS_PIXELFORMAT structure: 32 bytes.
         pixel_format = struct.pack(
             "<8I",
             32, # dwSize
-            0x1 | 0x40, # DDPF_ALPHAPIXELS | DDPF_RGB
+            DDPF_ALPHAPIXELS | DDPF_RGB, # dwFlags
             0, # dwFourCC
             32, # dwRGBBitCount
             0x000000FF, # dwRBitMask
@@ -88,6 +85,10 @@ def make_dds_header(width, height, fourcc, block_size, mip_count):
             0x00FF0000, # dwBBitMask
             0xFF000000, # dwABitMask
         )
+
+    if mip_count > 1:
+        flags |= DDSD_MIPMAPCOUNT
+        caps |= DDSCAPS_COMPLEX | DDSCAPS_MIPMAP
 
     # DDS_HEADER structure: 124 bytes.
     header = struct.pack(
