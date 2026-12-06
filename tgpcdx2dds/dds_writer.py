@@ -1,5 +1,5 @@
 """
-This file is part of TgPcDx2Dds.
+This file is part of TgPcDx2DDS.
 
 Copyright (C) 2026 Peter Grønbæk Andersen <peter@grnbk.io>
 
@@ -24,7 +24,7 @@ SOFTWARE.
 
 import struct
 
-from .formats import FORMATS, DDS_FORMATS
+from .formats import TGPCDX_FORMATS, DDS_FORMATS
 from .texture_encoder import encode_image
 
 # DDS header flags

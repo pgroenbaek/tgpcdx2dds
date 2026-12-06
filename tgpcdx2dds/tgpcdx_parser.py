@@ -1,5 +1,5 @@
 """
-This file is part of TgPcDx2Dds.
+This file is part of TgPcDx2DDS.
 
 Copyright (C) 2026 Peter Grønbæk Andersen <peter@grnbk.io>
 
@@ -26,7 +26,6 @@ import re
 import xml.etree.ElementTree as ET
 
 from .formats import TGPCDX_FORMATS
-from .xml_helper import local_name
 
 
 def local_name(tag):

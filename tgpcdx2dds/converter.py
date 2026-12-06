@@ -1,5 +1,5 @@
 """
-This file is part of TgPcDx2Dds.
+This file is part of TgPcDx2DDS.
 
 Copyright (C) 2026 Peter Grønbæk Andersen <peter@grnbk.io>
 
