@@ -1,5 +1,5 @@
 """
-This file is part of TgPcDx2Dds.
+This file is part of TgPcDx2DDS.
 
 Copyright (C) 2026 Peter Grønbæk Andersen <peter@grnbk.io>
 
@@ -26,7 +26,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="tgpcdx2dds",
-    version="0.1.0",
+    version="0.2.0",
     packages=find_packages(),
     install_requires=[
     ],

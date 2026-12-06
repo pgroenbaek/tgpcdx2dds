@@ -1,5 +1,5 @@
 """
-This file is part of TgPcDx2Dds.
+This file is part of TgPcDx2DDS.
 
 Copyright (C) 2026 Peter Grønbæk Andersen <peter@grnbk.io>
 
@@ -25,8 +25,27 @@ SOFTWARE.
 import re
 import xml.etree.ElementTree as ET
 
-from .formats import FORMATS
-from .xml_helper import local_name, find_child, find_text
+from .formats import TGPCDX_FORMATS
+
+
+def local_name(tag):
+    return tag.split("}")[-1]
+
+
+def find_child(element, name):
+    for child in element:
+        if local_name(child.tag) == name:
+            return child
+    return None
+
+
+def find_text(element, name):
+    child = find_child(element, name)
+
+    if child is None or child.text is None:
+        raise ValueError(f"Missing XML element: {name}")
+
+    return child.text.strip()
 
 
 def parse_texture_xml(xml_path):
@@ -47,7 +66,7 @@ def parse_texture_xml(xml_path):
 
         format_text = (format_element.text or "").strip()
 
-        if format_text not in FORMATS:
+        if format_text not in TGPCDX_FORMATS:
             raise ValueError(f"Texture format '{format_text}' not supported")
 
         width = int(find_text(element, "Width"))
@@ -65,12 +84,14 @@ def parse_texture_xml(xml_path):
 
         data = bytes.fromhex(hex_data)
 
-        block_size = FORMATS[format_text]["block_size"]
+        format_info = TGPCDX_FORMATS[format_text]
 
-        blocks_x = (width + 3) // 4
-        blocks_y = (height + 3) // 4
-
-        expected_size = blocks_x * blocks_y * block_size
+        if "block_size" in format_info:
+            blocks_x = (width + 3) // 4
+            blocks_y = (height + 3) // 4
+            expected_size = blocks_x * blocks_y * format_info["block_size"]
+        else:
+            expected_size = width * height * format_info["bytes_per_pixel"]
 
         if len(data) != expected_size:
             raise ValueError(f"Incorrect blob size for {width}x{height}: expected {expected_size}, got {len(data)}")
@@ -83,7 +104,7 @@ def parse_texture_xml(xml_path):
         })
 
     if not mip_entries:
-        raise ValueError("No supported compressed texture mip found.")
+        raise ValueError("No supported texture mip found.")
 
     mip_entries.sort(key=lambda mip: mip["width"] * mip["height"], reverse=True)
 
