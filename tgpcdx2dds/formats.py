@@ -24,8 +24,8 @@ SOFTWARE.
 
 TGPCDX_FORMATS = {
     "HC_IMAGE_FORMAT_COL888": {
-        "bytes_per_pixel": 3,
-        "default_order": "BGR",
+        "bytes_per_pixel": 4,
+        "default_order": "BGRA",
     },
     "HC_IMAGE_FORMAT_COLA8888": {
         "bytes_per_pixel": 4,
