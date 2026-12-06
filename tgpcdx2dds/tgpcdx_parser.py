@@ -29,6 +29,10 @@ from .formats import TGPCDX_FORMATS
 from .xml_helper import local_name
 
 
+def local_name(tag):
+    return tag.split("}")[-1]
+
+
 def parse_texture_xml(xml_path):
     root = ET.parse(xml_path).getroot()
     mip_levels = []

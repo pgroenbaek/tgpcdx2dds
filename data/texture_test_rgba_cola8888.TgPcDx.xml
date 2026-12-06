@@ -4,7 +4,7 @@
 		<cHcTexture d:id="15380128">
 			<Width d:type="sUInt32">256</Width>
 			<Height d:type="sUInt32">256</Height>
-			<Name d:type="cDeltaString">railworks_texture_test_rgba</Name>
+			<Name d:type="cDeltaString">texture_test_rgba</Name>
 			<Data>
 				<cHcTextureData d:id="15386328">
 					<Mip>
