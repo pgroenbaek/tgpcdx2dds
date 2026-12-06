@@ -25,7 +25,7 @@ SOFTWARE.
 from .texture_decoder import decode_image
 
 
-def _rgb565(pixel):
+def rgb565(pixel):
     r = (pixel[0] * 31 + 127) // 255
     g = (pixel[1] * 63 + 127) // 255
     b = (pixel[2] * 31 + 127) // 255
@@ -33,7 +33,7 @@ def _rgb565(pixel):
     return (r << 11) | (g << 5) | b
 
 
-def _unpack565(value):
+def unpack565(value):
     r = (value >> 11) & 31
     g = (value >> 5) & 63
     b = value & 31
@@ -45,7 +45,7 @@ def _unpack565(value):
     )
 
 
-def _encode_colour_block(pixels, allow_transparency=False):
+def encode_colour_block(pixels, allow_transparency=False):
     opaque = [p for p in pixels if p[3] >= 128]
 
     if not opaque:
@@ -54,8 +54,8 @@ def _encode_colour_block(pixels, allow_transparency=False):
     darkest = min(opaque, key=lambda p: p[0] + p[1] + p[2])
     brightest = max(opaque, key=lambda p: p[0] + p[1] + p[2])
 
-    c0 = _rgb565(brightest)
-    c1 = _rgb565(darkest)
+    c0 = rgb565(brightest)
+    c1 = rgb565(darkest)
 
     transparent = allow_transparency and any(p[3] < 128 for p in pixels)
 
@@ -72,8 +72,8 @@ def _encode_colour_block(pixels, allow_transparency=False):
             else:
                 c1 -= 1
 
-    p0 = _unpack565(c0)
-    p1 = _unpack565(c1)
+    p0 = unpack565(c0)
+    p1 = unpack565(c1)
 
     if c0 > c1:
         p2 = tuple((2 * p0[i] + p1[i]) // 3 for i in range(3))
@@ -91,10 +91,7 @@ def _encode_colour_block(pixels, allow_transparency=False):
         else:
             index = min(
                 range(3 if transparent else 4),
-                key=lambda j: sum(
-                    (pixel[k] - palette[j][k]) ** 2
-                    for k in range(3)
-                ),
+                key=lambda j: sum((pixel[k] - palette[j][k]) ** 2 for k in range(3)),
             )
 
         indices |= index << (2 * i)
@@ -106,7 +103,7 @@ def _encode_colour_block(pixels, allow_transparency=False):
     )
 
 
-def _encode_dxt3_alpha(pixels):
+def encode_dxt3_alpha(pixels):
     bits = 0
 
     for i, pixel in enumerate(pixels):
@@ -117,7 +114,7 @@ def _encode_dxt3_alpha(pixels):
     return bits.to_bytes(8, "little")
 
 
-def _dxt5_alpha_palette(a0, a1):
+def dxt5_alpha_palette(a0, a1):
     if a0 > a1:
         return [
             a0, a1,
@@ -139,28 +136,22 @@ def _dxt5_alpha_palette(a0, a1):
     ]
 
 
-def _encode_dxt5_alpha(pixels):
+def encode_dxt5_alpha(pixels):
     alphas = [p[3] for p in pixels]
     a0 = max(alphas)
     a1 = min(alphas)
 
-    palette = _dxt5_alpha_palette(a0, a1)
+    palette = dxt5_alpha_palette(a0, a1)
     indices = 0
 
     for i, alpha in enumerate(alphas):
-        index = min(
-            range(8),
-            key=lambda j: abs(alpha - palette[j]),
-        )
+        index = min(range(8), key=lambda j: abs(alpha - palette[j]))
         indices |= index << (3 * i)
 
-    return (
-        bytes((a0, a1))
-        + indices.to_bytes(6, "little")
-    )
+    return bytes((a0, a1)) + indices.to_bytes(6, "little")
 
 
-def _get_block(pixels, width, height, bx, by):
+def get_block(pixels, width, height, bx, by):
     block = []
 
     for y in range(4):
@@ -177,36 +168,29 @@ def _get_block(pixels, width, height, bx, by):
     return block
 
 
-def _encode_compressed(pixels, width, height, dds_format, alpha):
+def encode_compressed(pixels, width, height, dds_format, alpha):
     blocks_x = (width + 3) // 4
     blocks_y = (height + 3) // 4
     output = bytearray()
 
     for by in range(blocks_y):
         for bx in range(blocks_x):
-            block = _get_block(pixels, width, height, bx, by)
+            block = get_block(pixels, width, height, bx, by)
 
             if alpha == "discard":
-                block = [
-                    (p[0], p[1], p[2], 255)
-                    for p in block
-                ]
+                block = [(p[0], p[1], p[2], 255) for p in block]
 
             if dds_format == "dxt1":
-                output.extend(
-                    _encode_colour_block(
-                        block,
-                        allow_transparency=(alpha == "preserve"),
-                    )
-                )
+                allow_transparency = (alpha == "preserve")
+                output.extend(encode_colour_block(block, allow_transparency=allow_transparency))
 
             elif dds_format == "dxt3":
-                output.extend(_encode_dxt3_alpha(block))
-                output.extend(_encode_colour_block(block))
+                output.extend(encode_dxt3_alpha(block))
+                output.extend(encode_colour_block(block))
 
             elif dds_format == "dxt5":
-                output.extend(_encode_dxt5_alpha(block))
-                output.extend(_encode_colour_block(block))
+                output.extend(encode_dxt5_alpha(block))
+                output.extend(encode_colour_block(block))
 
             else:
                 raise ValueError(f"Unsupported DDS format: {dds_format}")
@@ -224,13 +208,7 @@ def encode_image(data, width, height, source_format, dds_format, alpha):
         "HC_IMAGE_FORMAT_COMPRESSED_INTERP_ALPHA": "dxt5",
     }
 
-    if (
-        dds_format == "auto"
-        or (
-            dds_format == source_formats.get(source_format)
-            and alpha == "preserve"
-        )
-    ):
+    if dds_format == "auto" or (dds_format == source_formats.get(source_format) and alpha == "preserve"):
         return data
 
     pixels = decode_image(data, width, height, source_format)
@@ -247,12 +225,6 @@ def encode_image(data, width, height, source_format, dds_format, alpha):
         return pixels
 
     if dds_format in ("dxt1", "dxt3", "dxt5"):
-        return _encode_compressed(
-            pixels,
-            width,
-            height,
-            dds_format,
-            alpha,
-        )
+        return encode_compressed(pixels, width, height, dds_format, alpha)
 
     raise ValueError(f"Unsupported DDS format: {dds_format}")

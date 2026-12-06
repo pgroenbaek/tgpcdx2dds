@@ -24,7 +24,7 @@ SOFTWARE.
 
 import struct
 
-from .formats import TGPCDX_FORMATS, DDS_FORMATS
+from .formats import DDS_FORMATS
 from .texture_encoder import encode_image
 
 # DDS header flags

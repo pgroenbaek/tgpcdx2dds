@@ -50,28 +50,19 @@ def decode_colour_block(block, dxt1=False):
         p3 = (0, 0, 0, 0)
         palette = (p0, p1, p2, p3)
 
-        return [
-            palette[(bits >> (2 * i)) & 3]
-            for i in range(16)
-        ]
+        return [palette[(bits >> (2 * i)) & 3] for i in range(16)]
 
     p2 = tuple((2 * p0[i] + p1[i]) // 3 for i in range(3))
     p3 = tuple((p0[i] + 2 * p1[i]) // 3 for i in range(3))
     palette = (p0, p1, p2, p3)
 
-    return [
-        palette[(bits >> (2 * i)) & 3]
-        for i in range(16)
-    ]
+    return [palette[(bits >> (2 * i)) & 3] for i in range(16)]
 
 
 def decode_expl_alpha(block):
     bits = int.from_bytes(block[:8], "little")
 
-    return [
-        ((bits >> (4 * i)) & 0xF) * 17
-        for i in range(16)
-    ]
+    return [((bits >> (4 * i)) & 0xF) * 17 for i in range(16)]
 
 
 def decode_interp_alpha(block):
@@ -98,34 +89,27 @@ def decode_interp_alpha(block):
             0, 255,
         ]
 
-    return [
-        palette[(indices >> (3 * i)) & 7]
-        for i in range(16)
-    ]
+    return [palette[(indices >> (3 * i)) & 7] for i in range(16)]
 
 
-def decode_compressed_block(block, fmt):
-    if fmt == "HC_IMAGE_FORMAT_COMPRESSED":
+def decode_compressed_block(block, tgpcdx_format):
+    if tgpcdx_format == "HC_IMAGE_FORMAT_COMPRESSED":
         rgb = decode_colour_block(block, dxt1=True)
 
-        return [
-            (*p[:3], 0 if len(p) == 4 else 255)
-            for p in rgb
-        ]
+        return [(*p[:3], 0 if len(p) == 4 else 255) for p in rgb]
 
-    if fmt == "HC_IMAGE_FORMAT_COMPRESSED_EXPL_ALPHA":
+    if tgpcdx_format == "HC_IMAGE_FORMAT_COMPRESSED_EXPL_ALPHA":
         alpha = decode_expl_alpha(block)
-    elif fmt == "HC_IMAGE_FORMAT_COMPRESSED_INTERP_ALPHA":
+    
+    elif tgpcdx_format == "HC_IMAGE_FORMAT_COMPRESSED_INTERP_ALPHA":
         alpha = decode_interp_alpha(block)
+    
     else:
-        raise ValueError(f"Unknown compressed format: {fmt}")
+        raise ValueError(f"Unknown compressed format: {tgpcdx_format}")
 
     rgb = decode_colour_block(block[8:16])
 
-    return [
-        (*rgb[i][:3], alpha[i])
-        for i in range(16)
-    ]
+    return [(*rgb[i][:3], alpha[i]) for i in range(16)]
 
 
 def reorder_channels(pixel, order):
@@ -139,17 +123,15 @@ def reorder_channels(pixel, order):
     )
 
 
-def decode_uncompressed(data, width, height, fmt):
-    format_info = TGPCDX_FORMATS[fmt]
+def decode_uncompressed(data, width, height, tgpcdx_format):
+    format_info = TGPCDX_FORMATS[tgpcdx_format]
     bytes_per_pixel = format_info["bytes_per_pixel"]
     order = format_info["default_order"]
 
     expected = width * height * bytes_per_pixel
 
     if len(data) != expected:
-        raise ValueError(
-            f"{fmt}: got {len(data)} bytes; expected {expected}"
-        )
+        raise ValueError(f"{tgpcdx_format}: got {len(data)} bytes; expected {expected}")
 
     output = bytearray(width * height * 4)
 
@@ -163,17 +145,15 @@ def decode_uncompressed(data, width, height, fmt):
     return bytes(output)
 
 
-def decode_compressed(data, width, height, fmt):
+def decode_compressed(data, width, height, tgpcdx_format):
     blocks_x = (width + 3) // 4
     blocks_y = (height + 3) // 4
-    block_size = TGPCDX_FORMATS[fmt]["block_size"]
+    block_size = TGPCDX_FORMATS[tgpcdx_format]["block_size"]
 
     expected = blocks_x * blocks_y * block_size
 
     if len(data) != expected:
-        raise ValueError(
-            f"{fmt}: got {len(data)} bytes; expected {expected}"
-        )
+        raise ValueError(f"{tgpcdx_format}: got {len(data)} bytes; expected {expected}")
 
     output = bytearray(width * height * 4)
     offset = 0
@@ -183,7 +163,7 @@ def decode_compressed(data, width, height, fmt):
             block = data[offset:offset + block_size]
             offset += block_size
 
-            decoded = decode_compressed_block(block, fmt)
+            decoded = decode_compressed_block(block, tgpcdx_format)
 
             for i, rgba in enumerate(decoded):
                 x = bx * 4 + i % 4
@@ -198,18 +178,22 @@ def decode_compressed(data, width, height, fmt):
     return bytes(output)
 
 
-def decode_image(data, width, height, fmt):
-    if fmt in (
+def decode_image(data, width, height, tgpcdx_format):
+    uncompressed_formats = (
         "HC_IMAGE_FORMAT_COLA8888",
         "HC_IMAGE_FORMAT_COL888",
-    ):
-        return decode_uncompressed(data, width, height, fmt)
+    )
 
-    if fmt in (
+    compressed_formats = (
         "HC_IMAGE_FORMAT_COMPRESSED",
         "HC_IMAGE_FORMAT_COMPRESSED_EXPL_ALPHA",
         "HC_IMAGE_FORMAT_COMPRESSED_INTERP_ALPHA",
-    ):
-        return decode_compressed(data, width, height, fmt)
+    )
 
-    raise ValueError(f"Unsupported texture format: {fmt}")
+    if tgpcdx_format in uncompressed_formats:
+        return decode_uncompressed(data, width, height, tgpcdx_format)
+
+    if tgpcdx_format in compressed_formats:
+        return decode_compressed(data, width, height, tgpcdx_format)
+
+    raise ValueError(f"Unsupported texture format: {tgpcdx_format}")
