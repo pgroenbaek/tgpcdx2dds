@@ -54,6 +54,7 @@ def inspect_dds(path):
     assert data[:4] == b"DDS ", "Invalid DDS magic."
 
     header_size = struct.unpack_from("<I", data, 4)[0]
+    
     assert header_size == 124, f"Invalid DDS header size: {header_size}"
 
     height, width, pitch = struct.unpack_from("<III", data, 12)
@@ -122,9 +123,7 @@ def test_texture_conversion(tmp_path, input_name, dds_format, alpha):
         text=True,
     )
 
-    assert result.returncode == 0, (
-        f"Conversion failed:\n{result.stdout}\n{result.stderr}"
-    )
+    assert result.returncode == 0, (f"Conversion failed:\n{result.stdout}\n{result.stderr}")
 
     output_path = output_dir / f"{texture_name}.dds"
 
