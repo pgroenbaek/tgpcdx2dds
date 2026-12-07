@@ -146,5 +146,43 @@ Run the following command in a terminal:
 ./tools/package_linux.sh
 ```
 
+## Running Tests
+
+You can run tests manually or use `tox` to test across multiple Python versions.
+
+The pip package `pillow` is required for running the tests. It is used for inspecting the generated DDS test images.
+
+
+### Run Tests Manually
+
+First, install the required dependencies:
+
+```sh
+pip install pytest pillow
+```
+
+Then, run tests with:
+
+```sh
+pytest
+```
+
+
+### Run Tests with `tox`
+
+First, install the required dependencies:
+
+```sh
+pip install tox pytest pillow
+```
+
+Then, run tests with:
+
+```sh
+tox
+```
+
+This will execute tests for all Python versions specified in `tox.ini`.
+
 ## License
 This project is licensed under the [MIT License](https://github.com/pgroenbaek/tgpcdx2dds/blob/master/LICENSE).
