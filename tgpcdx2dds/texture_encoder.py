@@ -44,9 +44,11 @@ def unpack565(value):
         (b << 3) | (b >> 2),
     )
 
-
-def encode_colour_block(pixels, allow_transparency=False):
-    opaque = [p for p in pixels if p[3] >= 128]
+def encode_colour_block(pixels, allow_transparency=False, ignore_alpha=False):
+    if ignore_alpha:
+        opaque = pixels
+    else:
+        opaque = [p for p in pixels if p[3] >= 128]
 
     if not opaque:
         opaque = [(0, 0, 0, 255)]
@@ -186,11 +188,11 @@ def encode_compressed(pixels, width, height, dds_format, alpha):
 
             elif dds_format == "dxt3":
                 output.extend(encode_dxt3_alpha(block))
-                output.extend(encode_colour_block(block))
+                output.extend(encode_colour_block(block, ignore_alpha=True))
 
             elif dds_format == "dxt5":
                 output.extend(encode_dxt5_alpha(block))
-                output.extend(encode_colour_block(block))
+                output.extend(encode_colour_block(block, ignore_alpha=True))
 
             else:
                 raise ValueError(f"Unsupported DDS format: {dds_format}")
