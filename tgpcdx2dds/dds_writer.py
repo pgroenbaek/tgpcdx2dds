@@ -31,6 +31,7 @@ from .texture_encoder import encode_image
 DDSD_CAPS = 0x1
 DDSD_HEIGHT = 0x2
 DDSD_WIDTH = 0x4
+DDSD_PITCH = 0x8
 DDSD_PIXELFORMAT = 0x1000
 DDSD_LINEARSIZE = 0x80000
 DDSD_MIPMAPCOUNT = 0x20000
@@ -71,7 +72,7 @@ def make_dds_header(width, height, fourcc, block_size, mip_count):
         )
     else:
         linear_size = width * 4
-        flags |= 0x8 # DDSD_PITCH
+        flags |= DDSD_PITCH
 
         # DDS_PIXELFORMAT structure: 32 bytes.
         pixel_format = struct.pack(
